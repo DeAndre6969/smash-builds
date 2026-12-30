@@ -1,0 +1,35 @@
+# Joins the SMASH-Android.apk.partNN files of a release into SMASH.apk (the first install on a phone).
+# Started by Tools/release/join_apk.py after a publish; can also be started by hand on the Actions page.
+name: Join the phone install file
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, for example v2026.12.30.1
+        required: true
+        type: string
+      sha256:
+        description: SHA-256 the joined file must have
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  join:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+      SHA: ${{ inputs.sha256 }}
+    steps:
+      - name: Download, join, check, upload
+        run: |
+          set -euo pipefail
+          mkdir parts
+          gh release download "$TAG" --pattern 'SMASH-Android.apk.part*' --dir parts
+          cat parts/SMASH-Android.apk.part* > SMASH.apk
+          echo "$SHA  SMASH.apk" | sha256sum --check
+          gh release delete-asset "$TAG" SMASH.apk --yes || true
+          gh release upload "$TAG" SMASH.apk
